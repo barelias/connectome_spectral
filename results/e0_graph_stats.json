@@ -1,0 +1,25 @@
+{
+  "n_neurons": 132473,
+  "n_directed_edges": 2698137,
+  "n_synapses_in_graph": 34114021.0,
+  "n_edges_release": 15091983,
+  "reciprocity": 0.13987873855182298,
+  "density": 0.00015374908253212654,
+  "outdeg_median": 12.0,
+  "outdeg_max": 6399,
+  "indeg_median": 10.0,
+  "indeg_max": 5080,
+  "mean_sym_weighted_degree": 48.2094642428141,
+  "label_coverage": {
+    "super_class": 132473,
+    "clear_super_class": 109064,
+    "neuropil": 111441,
+    "neuropil_group": 111441
+  },
+  "label_classes": {
+    "super_class": 10,
+    "clear_super_class": 3,
+    "neuropil": 70,
+    "neuropil_group": 24
+  }
+}

@@ -1,0 +1,111 @@
+\documentclass{article}
+
+\usepackage{arxiv}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{lipsum}
+\usepackage{graphicx}
+\graphicspath{ {./} }
+\input{math_commands.tex}
+
+\usepackage{natbib}
+\bibliographystyle{unsrtnat}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage[title]{appendix}
+\usepackage{xcolor}
+\usepackage{textcomp}
+\usepackage{manyfoot}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+\usepackage{adjustbox,lipsum}
+\usepackage{silence}
+\WarningsOff*
+\ErrorsOff*
+
+\newtheorem{theorem}{Theorem}%  meant for continuous numbers
+%%\newtheorem{theorem}{Theorem}[section]% meant for sectionwise numbers
+%% optional argument [theorem] produces theorem numbering sequence instead of independent numbers for Proposition
+\newtheorem{proposition}[theorem]{Proposition}% 
+%%\newtheorem{proposition}{Proposition}% to get separate numbers for theorem and proposition etc.
+
+%\theoremstyle{thmstyletwo}%
+\newtheorem{example}{Example}%
+\newtheorem{remark}{Remark}%
+
+%\theoremstyle{thmstylethree}%
+\newtheorem{definition}{Definition}%
+
+\raggedbottom
+%%\unnumbered% uncomment this for unnumbered level heads
+
+\def\kk{\mathrm{kk}}
+\def\bbR{\mathbb{R}}
+
+\title{Wiring Without Coordinates: Regularized Spectral Clustering of the
+\emph{Drosophila} Connectome Recovers Its Anatomical Systems}
+
+\author{
+ Iago Barbosa\\
+  Computing Department\\
+  Federal University of S\~ao Carlos\\
+  13565-905, S\~ao Carlos-SP, Brazil\\
+}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+The whole-brain connectome of the adult fruit fly is a weighted directed graph of about
+$1.3\times10^5$ neurons and $2.7\times10^6$ connections. Its anatomy, however, is
+described by neuropils: regions defined by where synapses lie, not by which neurons they
+connect. We ask how much of that anatomy is recoverable from the wiring alone. We build a
+graph that contains no spatial information, by summing synapse counts over neuropils,
+and cluster it with regularized spectral clustering and with directed co-clustering
+(DI-SIM), implemented matrix-free so that the full connectome is processed on a laptop.
+Choosing the regularization by modularity and the number of clusters by the eigengap,
+without any label, the wiring clusters match 24 anatomical neuropil groups with an
+adjusted Rand index (ARI) of $0.95$ and separate the central brain from both optic lobes
+with an ARI of $0.96$ ($0.99$ with the directed joint embedding), against $0.65$ for
+$k$-means on neuron positions; the partition is stable under removal of $20\%$ of the
+connections (ARI $0.98$). The clusters are functional systems spanning several neuropils
+(the two optic lobes, the central complex, the olfactory pathway, the gnathal ganglia,
+premotor and association territories) and are bilateral in the central brain, where
+agreement with neuropil boundaries is only moderate (ARI $\approx0.4$). We review the
+spectral theory behind the method and confirm its predictions: without regularization
+the spectrum is captured by peripheral subgraphs and the clustering collapses into one
+giant cluster, which nonetheless receives a near-perfect silhouette; the regularization
+recommended in the literature over-smooths this graph. Blending the wiring graph with a
+spatial neighbor graph shows that, once wiring is present, position adds little at the
+scale of neuropil groups.
+\end{abstract}
+
+\keywords{spectral clustering \and graph Laplacian \and regularization \and connectome
+\and \emph{Drosophila} \and community detection \and co-clustering}
+
+\input{sections/intro}
+\input{sections/related}
+\input{sections/theory}
+\input{sections/method}
+\input{sections/experiments}
+\input{sections/conclusions}
+
+\bibliography{references}
+
+\input{sections/reproducibility}
+
+\end{document}

@@ -1,0 +1,49 @@
+\section{Reproducibility}
+\label{sec:reproducibility}
+
+All code, results and this paper's source are available at
+\url{https://github.com/barelias/connectome_spectral}. The repository contains:
+the package \texttt{spectral\_connectome} (data loading and graph construction, the
+matrix-free spectral algorithms, baselines and metrics); unit tests comparing the
+spectral implementation with dense eigendecompositions and planted-partition graphs; the
+experiment runner, whose stages write every table of this paper as CSV or JSON files to
+\texttt{results/}; the figure script; and the \LaTeX{} source of the paper and of the
+presentation.
+
+The FlyWire v783 data are public and are not redistributed: the connectivity tables are
+on Zenodo (DOI \href{https://doi.org/10.5281/zenodo.10676866}{10.5281/zenodo.10676866})
+and the neuron annotations in the repository of \citet{schlegel2024whole}. The README
+lists the download commands. With the data in place, the whole study is reproduced by
+\begin{verbatim}
+uv sync && uv run pytest -q
+for s in stats sym central disim hybrid stability baselines hemisphere; do
+    uv run python -m spectral_connectome.run $s
+done
+uv run python -m spectral_connectome.figures
+\end{verbatim}
+in about one hour on a laptop (Apple M-series, 24\,GB of memory; peak memory below
+6\,GB). Table~\ref{tab:stages} maps the experiments of
+Section~\ref{sec:experiments} to the stages and their outputs. All random choices
+(Lanczos starting vectors, $k$-means initialization, edge resampling, subsampling) use
+fixed seeds.
+
+\begin{table}[h]
+\centering
+\caption{Experiments, runner stages and output files.}
+\label{tab:stages}
+\small
+\begin{tabular}{lll}
+\toprule
+Experiment & Stage & Output in \texttt{results/} \\
+\midrule
+E0 graph statistics & \texttt{stats} & \texttt{e0\_graph\_stats.json} \\
+E1 regularization and $k$ & \texttt{sym} & \texttt{e1\_symmetric.csv}, \texttt{e1\_spectra.json}, \texttt{e1\_selection.json} \\
+E2 baselines & \texttt{baselines} & \texttt{e4\_baselines.csv} \\
+E3 cluster contents & (figures) & \texttt{paper/figures/fig\_contingency\_*}, \texttt{fig\_brain\_map\_*} \\
+E4 central brain, hemispheres & \texttt{central}, \texttt{hemisphere} & \texttt{e6\_central.csv}, \texttt{e7\_hemisphere.csv} \\
+E5 directed co-clustering & \texttt{disim} & \texttt{e2\_disim.csv} \\
+E6 wiring/space blend & \texttt{hybrid} & \texttt{e3\_hybrid.csv} \\
+E7 stability & \texttt{stability} & \texttt{e5\_stability.csv} \\
+\bottomrule
+\end{tabular}
+\end{table}

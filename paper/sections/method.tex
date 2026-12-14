@@ -1,0 +1,193 @@
+\section{Proposed Method}
+\label{sec:method}
+
+The method has three parts: a graph that encodes wiring and nothing else
+(Section~\ref{sec:graph}); matrix-free regularized spectral clustering of that graph,
+in a symmetric and a directed version (Section~\ref{sec:algorithms}); and a family of
+affinities interpolating between wiring and spatial position, used to measure how
+much of the anatomical organization each source explains
+(Section~\ref{sec:hybrid}). Figure~\ref{fig:pipeline} summarizes the pipeline.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small,
+              minimum height=10mm, text width=27mm, fill=gray!6},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (raw) {FlyWire v783\\ connection table\\ $(i,j,\text{neuropil},w)$};
+\node[box, right=of raw] (graph) {Neuron graph $A$\\ sum over neuropils,\\ $w\ge5$, $\log(1+w)$};
+\node[box, right=of graph] (lap) {Regularized operator\\ $L_{\mathrm{sym},\tau}$ or\\ $O^{-\frac12}A_\tau P^{-\frac12}$};
+\node[box, right=of lap] (emb) {Top-$k$ eigen-/\\ singular vectors\\ (ARPACK, matrix-free)};
+\node[box, below=of emb] (km) {Row normalization\\ $+$ $k$-means};
+\node[box, left=of km] (val) {Validation:\\ ARI, NMI, silhouette,\\ DB, $Q$, conductance};
+\node[box, left=of val] (labels) {Anatomical labels\\ (never seen by\\ the algorithm)};
+\node[box, left=of labels] (xyz) {Positions $\to$ kNN\\ affinity $W_s$\\ (hybrid only)};
+\draw[arr] (raw) -- (graph); \draw[arr] (graph) -- (lap); \draw[arr] (lap) -- (emb);
+\draw[arr] (emb) -- (km); \draw[arr] (km) -- (val); \draw[arr] (labels) -- (val);
+\draw[arr, dashed] (xyz.north) to[bend left=12] node[font=\scriptsize, fill=white, inner sep=1pt]{$\alpha$-blend} (lap.south west);
+\end{tikzpicture}
+\caption{Pipeline. The graph is built from synaptic counts only; spatial
+coordinates enter solely through the dashed path of the hybrid experiment, and
+anatomical labels are used only for validation.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{A graph without coordinates}
+\label{sec:graph}
+
+FlyWire distributes connectivity as a table with one row per
+(presynaptic neuron, postsynaptic neuron, neuropil) triple and the number of synapses
+of that pair inside that neuropil. Keeping the neuropil column would leak the very
+labels we want to recover, so we first \emph{sum over neuropils}, obtaining one weight
+$w_{ij}$ per ordered pair of neurons. We discard self-connections and, following the
+convention of \citet{dorkenwald2024neuronal}, keep only pairs with $w_{ij}\ge5$
+synapses, which removes most false-positive synapse detections. Neurons are
+restricted to the proofread set with annotations, and the analysis is carried out on
+the largest weakly connected component.
+
+Synapse counts are heavy-tailed: a few pairs exceed a thousand synapses while the
+median is in the tens. Using raw counts would let a handful of very strong pairs
+dominate the Laplacian, so we use the weights $A_{ij}=\log(1+w_{ij})$. The resulting
+matrix $A$ is directed and asymmetric; the symmetric algorithm uses
+$A_s=(A+A^\top)/2$.
+
+The construction makes the graph agnostic to space by design: two neurons are
+adjacent because they share synapses, not because they are close, and the identity of
+the neuropil where those synapses lie is discarded. Any recovered correspondence
+between clusters and neuropils must therefore be a consequence of the wiring pattern.
+The correspondence is not trivially guaranteed: neurons share synapses only where
+their arbors meet, so wiring and space are correlated, but a neuron of the fly brain
+typically innervates several neuropils \citep{dorkenwald2024neuronal}, and long-range
+projection neurons connect regions that are far apart. Quantifying how far wiring
+goes in reproducing anatomy, and where it departs from it, is the purpose of the
+experiments.
+
+\subsection{Algorithms}
+\label{sec:algorithms}
+
+\paragraph{Regularized symmetric spectral clustering (RSC).}
+Given $A_s$ and a number of clusters $k$, we compute the $k$ eigenvectors of
+$L_{\mathrm{sym},\tau}$ (Eq.~\ref{eq:regularized}) with the smallest eigenvalues,
+equivalently the $k$ largest eigenvectors of
+$M_\tau=D_\tau^{-1/2}A_\tau D_\tau^{-1/2}$, normalize the rows to unit length and run
+$k$-means with $k$-means++ initialization and ten restarts (Algorithm~\ref{alg:rsc}).
+The regularizer is $\tau=c\,\bar d$, where $\bar d$ is the average weighted degree, and
+the default $c=1$ follows \citet{qin2013regularized}; $c=0$ recovers the
+unregularized algorithm of \citet{ng2002spectral}.
+
+\begin{algorithm}[t]
+\caption{Matrix-free regularized spectral clustering (RSC)}
+\label{alg:rsc}
+\begin{algorithmic}[1]
+\Require sparse symmetric $A_s\in\bbR^{n\times n}$, number of clusters $k$, regularization multiplier $c$
+\State $d\gets A_s\mathbf 1$;\quad $\tau\gets c\cdot\frac1n\mathbf 1^\top d$;\quad $s\gets(d+\tau)^{-1/2}$ \Comment{elementwise}
+\State define $\textsc{MatVec}(x)= s\odot\big(A_s(s\odot x)+\tfrac{\tau}{n}\mathbf 1\,(s^\top x)\big)$ \Comment{$M_\tau x$ in $O(\operatorname{nnz}+n)$}
+\State $(\mu_1\ge\dots\ge\mu_k,\ U)\gets$ \textsc{Lanczos}(\textsc{MatVec}, $k$ largest)
+\State $\lambda_m\gets1-\mu_m$ \Comment{eigenvalues of $L_{\mathrm{sym},\tau}$, for the eigengap}
+\State $\tilde u_i\gets u_i/\|u_i\|$ for every row $i$
+\State \Return $k$-means$(\{\tilde u_i\}, k)$
+\end{algorithmic}
+\end{algorithm}
+
+The adjacency $A_\tau$ is dense, but Algorithm~\ref{alg:rsc} never forms it: the
+rank-one term is applied as an inner product, so each product with $M_\tau$ costs
+$O(\operatorname{nnz}(A_s)+n)$ operations and the memory footprint is that of the sparse
+graph plus the $n\times k$ basis. The eigenvectors are computed with the implicitly
+restarted Lanczos method of ARPACK \citep{lehoucq1998arpack} through
+SciPy \citep{virtanen2020scipy}. We compute $60$ eigenvectors once per $\tau$ and reuse
+their leading columns for every $k\le60$, which is valid because the leading
+eigenvectors do not depend on how many are requested.
+
+\paragraph{Directed co-clustering (DI-SIM).}
+For the directed graph we compute the $k$ leading singular triplets of
+$L_\tau=O^{-1/2}A_\tau P^{-1/2}$ (Eq.~\ref{eq:disim}), again through products with
+$L_\tau$ and $L_\tau^\top$ that never form the regularized matrix, and run the
+row-normalized $k$-means separately on the left vectors $U_k$ (``sending'' clusters)
+and the right vectors $V_k$ (``receiving'' clusters). We also cluster the
+concatenation $[\tilde U_k,\tilde V_k]$ (``joint''), which groups neurons that both
+send to and receive from similar partners. The agreement between a neuron's sending
+and receiving cluster, measured by the ARI between the two partitions, quantifies how
+asymmetric the circuit organization is.
+
+\paragraph{Choosing $k$.}
+We report results over a grid $k\in\{3,5,10,15,20,25,30,40,50\}$ that brackets the
+granularities of the reference labels (3 clear super classes, 10 super classes,
+24 neuropil groups, 70 neuropils), and the value suggested by the eigengap heuristic
+on the first 60 eigenvalues.
+
+\subsection{Blending wiring and space}
+\label{sec:hybrid}
+
+To quantify the relative contribution of wiring and position, we also build a
+spatial affinity $W_s$: a symmetric $15$-nearest-neighbor graph on the standardized
+annotation coordinates of each neuron (a point on its arbor), with the self-tuning
+Gaussian weights of \citet{zelnikmanor2004self},
+$w_{ij}=\exp(-\|x_i-x_j\|^2/\sigma_i\sigma_j)$, where $\sigma_i$ is the distance from
+$x_i$ to its seventh neighbor. Both affinities are rescaled to unit mean degree and
+combined as
+\begin{equation}
+W(\alpha)=\alpha\,\frac{A_s}{\bar d(A_s)}+(1-\alpha)\,\frac{W_s}{\bar d(W_s)},\qquad \alpha\in[0,1].
+\label{eq:blend}
+\end{equation}
+At $\alpha=0$ the method is ordinary spectral clustering of point positions,
+which is the ``spectral versus classical'' comparison with the feature-based
+methods of the previous study; at $\alpha=1$ it is the pure wiring graph. The curve of
+agreement with the anatomical labels as a function of $\alpha$ shows whether the two
+sources are redundant (a flat curve), complementary (an interior maximum) or whether one
+dominates.
+
+\subsection{Baselines}
+\label{sec:baselines}
+
+\paragraph{Graph baseline.} Louvain modularity maximization \citep{blondel2008fast}
+on the same symmetric graph $A_s$, with the multilevel implementation of the igraph library,
+with resolution $\gamma\in\{0.25,0.5,1,2\}$ to cover several
+granularities. It answers whether the spectral relaxation offers anything over the
+standard community-detection approach on the same input.
+
+\paragraph{Spatial baselines.} $k$-means and Ward's method
+\citep{ward1963hierarchical} on the standardized annotation coordinates (Ward on a
+random subsample of $20{,}000$ neurons because of its quadratic memory), and HDBSCAN
+\citep{campello2013density} with minimum cluster size $200$. These are the
+coordinate-based references, with the caveat that the coordinates are correlated with
+the neuropil labels by construction.
+
+\subsection{Reference labels}
+\label{sec:labels}
+
+The clusterings are never shown any label; five references are used only for
+validation, all taken from the FlyWire annotations \citep{schlegel2024whole} and
+neuropil synapse counts \citep{dorkenwald2024neuronal}:
+\begin{itemize}
+  \item \texttt{super\_class}: ten coarse functional classes (central, optic,
+        sensory, visual projection, ascending, descending, \dots);
+  \item \texttt{clear\_super\_class}: a three-class subset with almost no label
+        ambiguity, introduced in \citet{barbosa2026flybrain}: central brain, left optic
+        lobe and right optic lobe;
+  \item \texttt{neuropil}: the neuropil holding at least $50\%$ of a neuron's
+        synapses (neurons without such a dominant neuropil are left unlabeled);
+  \item \texttt{neuropil\_group}: the dominant neuropil mapped to one of 24
+        anatomical supergroups following the hierarchy of \citet{ito2014systematic}
+        (e.g.\ medulla, lobula, lobula plate and accessory medulla $\to$ optic lobe;
+        protocerebral bridge, fan-shaped body, ellipsoid body and noduli $\to$
+        central complex), separately for each hemisphere;
+  \item \texttt{central\_group}: \texttt{neuropil\_group} with the two optic-lobe groups
+        removed (22 classes). The optic lobes hold $75\%$ of the neurons that have a
+        dominant neuropil, so they dominate pair-counting indices such as ARI; this
+        stricter reference measures how well the central brain itself is resolved.
+\end{itemize}
+The \texttt{neuropil}, \texttt{neuropil\_group} and \texttt{central\_group} labels are derived from the
+location of synapses. They are legitimate references for the wiring graph, which
+contains no location, but they are partially circular for the coordinate baselines.
+As in the previous study, ARI values are not compared across references with different
+numbers of classes.
+
+\subsection{Implementation and complexity}
+The code is written in Python with NumPy, SciPy, scikit-learn
+\citep{pedregosa2011scikit}, igraph and NetworkX \citep{hagberg2008networkx}, and is available in the repository indicated
+in Section~\ref{sec:reproducibility}. The spectral implementation is our own and is
+tested against dense eigendecompositions and planted-partition graphs. One Lanczos
+run for $60$ eigenvectors on the full graph ($n\approx1.3\times10^5$,
+$\operatorname{nnz}\approx5\times10^6$ after symmetrization) takes minutes on a laptop,
+and $k$-means on the $n\times k$ embedding is negligible in comparison.

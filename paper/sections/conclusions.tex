@@ -1,0 +1,68 @@
+\section{Conclusions}
+\label{sec:conclusions}
+
+We asked how much of the neuropil anatomy of the fly brain is written in its wiring, and
+answered it by clustering the whole-brain connectome as a graph from which every spatial
+coordinate had been removed. The answer depends on the scale.
+
+At the scale of the major brain divisions the answer is \emph{almost all of it}. With
+regularization and number of clusters chosen without any label, regularized spectral
+clustering recovers the 24 anatomical neuropil groups with an ARI of $0.95$ and separates
+the central brain from the two optic lobes with an ARI of $0.96$ ($0.99$ with the
+directed joint embedding), as well as the best position-based method of our previous
+study and much better than partitional clustering of positions ($0.65$). The result is
+stable under the removal of a fifth of the connections (ARI $0.98$). In the light of our
+previous study, where aggregated connectivity statistics failed to recover any anatomy,
+the lesson is that connectivity was never orthogonal to anatomy: the summaries discarded
+the identity of the partners, which is where the information lies.
+
+The clusters are not neuropils, however, but \emph{systems}: the left and right optic
+lobes, the central complex, the olfactory pathway from the antennal lobes to the lateral
+horns and mushroom bodies, the gnathal ganglia, and premotor and association territories.
+Each spans several neuropils, and in the central brain they are bilateral at coarse
+scale, splitting by hemisphere only at finer scales and only partially. Inside the central
+brain the agreement with neuropil boundaries is moderate (ARI around $0.4$), and directed
+co-clustering shows that sending and receiving roles diverge as the scale gets finer.
+Neuropils are thus a good description of where the brain's large modules are, and a
+partial description of how the central brain is wired.
+
+On the methodological side, three conclusions generalize beyond this dataset.
+\begin{enumerate}
+  \item On sparse graphs with heavy-tailed degrees, unregularized spectral clustering
+        fails in the way the theory predicts, returning one giant cluster and a few
+        peripheral fragments; regularization is not optional. The amount matters: the
+        default of the literature ($\tau=\bar d$) over-smooths this graph, and the
+        best value was a few percent of the mean degree.
+  \item Modularity, a label-free graph criterion, selected the regularization that was
+        also the best a posteriori, and the eigengap of that spectrum selected a good
+        number of clusters. Model selection for spectral clustering of networks can be
+        done on the graph itself.
+  \item Internal geometric indices computed on the spectral embedding can be badly
+        misleading: the degenerate unregularized partition obtained the best silhouette
+        ($0.99$) and Davies--Bouldin index of the whole study. They measure the geometry of
+        the embedding, not whether the embedding reflects the graph, and should be paired
+        with graph-based criteria.
+\end{enumerate}
+Spectral clustering and Louvain reached comparable quality; the advantages of the
+spectral approach here were the direct control of the number of clusters, a spectrum to
+guide that choice, a theory that predicted and explained its failure mode, and an
+embedding that can be inspected and reused.
+
+\paragraph{Limitations.}
+The reference labels are themselves imperfect: the dominant-neuropil label leaves
+neurons without a $50\%$ majority unlabeled and assigns multi-neuropil neurons to one
+region only, and the optic lobes dominate pair-counting indices, which we mitigated with
+the central-brain reference. The spatial baselines use a single anchor point per neuron;
+richer spatial descriptions, such as the pre- and postsynaptic centroids of our previous
+study, would make the hybrid experiment more demanding. Finally, $k$-means rounding of
+the embedding and a single global $k$ impose a flat partition on what is plausibly a
+hierarchy of modules.
+
+\paragraph{Future work.}
+Hierarchical or recursive spectral partitioning would expose that hierarchy directly; the
+central-brain experiment is a first step. Comparing clusters with the cell-type and
+hemilineage annotations would tell which bilateral clusters correspond to commissural
+systems. The co-clustering results invite a stochastic co-blockmodel analysis of
+information flow between sending and receiving groups. And the same pipeline applies
+unchanged to the male adult connectome and to the larval connectome, which would test
+whether the system-level organization found here is conserved.

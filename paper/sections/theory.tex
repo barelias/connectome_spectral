@@ -1,0 +1,304 @@
+\section{Theoretical Background}
+\label{sec:theory}
+
+This section collects the results on graph Laplacians that the method relies on.
+We follow the notation of \citet{vonluxburg2007tutorial} and give proofs for the
+statements that are used directly in the design choices of
+Section~\ref{sec:method}.
+
+\subsection{Graphs, degrees and Laplacians}
+
+Let $G=(V,E,w)$ be a weighted graph on $n$ vertices with symmetric, nonnegative
+adjacency matrix $A\in\bbR^{n\times n}$, $A_{ij}=A_{ji}=w(i,j)\ge 0$ and
+$A_{ii}=0$. The \newterm{degree} of vertex $i$ is $d_i=\sum_j A_{ij}$ and
+$D=\operatorname{diag}(d_1,\dots,d_n)$. For a subset $S\subseteq V$ we write
+$\bar S=V\setminus S$, $\operatorname{vol}(S)=\sum_{i\in S}d_i$ and
+$\operatorname{cut}(S,\bar S)=\sum_{i\in S,\,j\in\bar S}A_{ij}$.
+
+\begin{definition}[Graph Laplacians]
+The \emph{unnormalized}, \emph{symmetric normalized} and \emph{random-walk}
+Laplacians of $G$ are
+\begin{equation}
+L = D-A,\qquad
+L_{\mathrm{sym}} = D^{-1/2} L D^{-1/2} = I - D^{-1/2} A D^{-1/2},\qquad
+L_{\mathrm{rw}} = D^{-1}L = I - D^{-1}A .
+\label{eq:laplacians}
+\end{equation}
+\end{definition}
+
+The three matrices are related: $L_{\mathrm{rw}}u=\lambda u$ if and only if
+$L_{\mathrm{sym}}(D^{1/2}u)=\lambda D^{1/2}u$, if and only if
+$Lu=\lambda Du$. They therefore share their spectrum (the last two exactly, the
+first through a generalized eigenproblem), and their eigenvectors differ only
+by the diagonal rescaling $D^{1/2}$.
+
+\begin{proposition}[Quadratic form]
+\label{prop:quadratic}
+For every $f\in\bbR^n$,
+\begin{equation}
+f^\top L f = \frac12\sum_{i,j}A_{ij}(f_i-f_j)^2,
+\qquad
+g^\top L_{\mathrm{sym}}\, g = \frac12\sum_{i,j}A_{ij}\left(\frac{g_i}{\sqrt{d_i}}-\frac{g_j}{\sqrt{d_j}}\right)^2 .
+\end{equation}
+Consequently $L$ and $L_{\mathrm{sym}}$ are symmetric positive semidefinite,
+$L\mathbf 1=0$ and $L_{\mathrm{sym}}D^{1/2}\mathbf 1=0$.
+\end{proposition}
+\begin{proof}
+$f^\top Lf=\sum_i d_if_i^2-\sum_{i,j}A_{ij}f_if_j
+=\frac12\big(\sum_i d_if_i^2-2\sum_{i,j}A_{ij}f_if_j+\sum_j d_jf_j^2\big)
+=\frac12\sum_{i,j}A_{ij}(f_i-f_j)^2$, using $d_i=\sum_jA_{ij}$ and the symmetry
+of $A$. The second identity follows by substituting $f=D^{-1/2}g$. Both forms are
+sums of nonnegative terms and vanish at the stated vectors.
+\end{proof}
+
+The quadratic form makes the role of the Laplacian transparent: a vector with
+small $f^\top Lf$ varies little across heavy edges, that is, it is nearly
+constant on groups of vertices that are strongly connected among themselves.
+
+\begin{proposition}[Connected components]
+\label{prop:components}
+The multiplicity of the eigenvalue $0$ of $L$ (and of $L_{\mathrm{sym}}$) equals
+the number $c$ of connected components $C_1,\dots,C_c$ of $G$. The eigenspace of
+$L$ for $0$ is spanned by the indicator vectors $\mathbf 1_{C_1},\dots,\mathbf 1_{C_c}$,
+and that of $L_{\mathrm{sym}}$ by $D^{1/2}\mathbf 1_{C_1},\dots,D^{1/2}\mathbf 1_{C_c}$.
+\end{proposition}
+\begin{proof}
+If $Lf=0$ then $0=f^\top Lf=\frac12\sum_{ij}A_{ij}(f_i-f_j)^2$, so $f_i=f_j$
+whenever $A_{ij}>0$, hence $f$ is constant on each connected component. Conversely
+every such piecewise-constant vector is in the kernel. The statement for
+$L_{\mathrm{sym}}$ follows from the rescaling relation above.
+\end{proof}
+
+Proposition~\ref{prop:components} is the idealized picture behind spectral
+clustering: if the clusters were disconnected, the bottom eigenvectors would be
+exactly their indicators. Real graphs are connected, and the question becomes how
+stable that picture is under the ``perturbation'' of inter-cluster edges, which is
+answered by the next three results.
+
+\subsection{Spectral clustering as a relaxed graph cut}
+
+For a partition $V=S_1\cup\dots\cup S_k$ the \newterm{normalized cut}
+\citep{shi2000normalized} is
+\begin{equation}
+\operatorname{Ncut}(S_1,\dots,S_k)=\sum_{m=1}^{k}\frac{\operatorname{cut}(S_m,\bar S_m)}{\operatorname{vol}(S_m)} .
+\label{eq:ncut}
+\end{equation}
+It penalizes edges leaving a cluster relative to the cluster's total weight, so
+it simultaneously favors few inter-cluster edges and balanced volumes.
+Minimizing Ncut is NP-hard \citep{wagner1993between}, but it admits an exact
+reformulation as a trace minimization over a discrete set.
+
+\begin{theorem}[Ncut as a trace problem]
+\label{thm:ncut}
+Given a partition, define $H\in\bbR^{n\times k}$ by
+$H_{im}=1/\sqrt{\operatorname{vol}(S_m)}$ if $i\in S_m$ and $0$ otherwise. Then
+$H^\top DH=I$ and $\operatorname{Ncut}(S_1,\dots,S_k)=\operatorname{tr}(H^\top LH)$.
+Writing $T=D^{1/2}H$, minimizing Ncut is equivalent to
+\begin{equation}
+\min_{S_1,\dots,S_k}\ \operatorname{tr}\!\left(T^\top L_{\mathrm{sym}}T\right)
+\quad\text{s.t.}\quad T^\top T=I,\ T=D^{1/2}H,\ H \text{ as above.}
+\label{eq:ncut-trace}
+\end{equation}
+\end{theorem}
+\begin{proof}
+Let $h_m$ be the $m$-th column of $H$. By Proposition~\ref{prop:quadratic},
+$h_m^\top Lh_m=\frac12\sum_{ij}A_{ij}(h_{im}-h_{jm})^2$. A term is nonzero only
+when exactly one of $i,j$ is in $S_m$, in which case $(h_{im}-h_{jm})^2=1/\operatorname{vol}(S_m)$;
+every cut edge appears twice in the double sum, so
+$h_m^\top Lh_m=\operatorname{cut}(S_m,\bar S_m)/\operatorname{vol}(S_m)$. Summing over
+$m$ gives the trace. Also $h_m^\top Dh_{m'}=\sum_{i\in S_m}d_i/\operatorname{vol}(S_m)=1$
+if $m=m'$ and $0$ otherwise because the $S_m$ are disjoint, so $H^\top DH=I$.
+Substituting $H=D^{-1/2}T$ yields Eq.~\eqref{eq:ncut-trace}.
+\end{proof}
+
+Dropping the discreteness constraint and keeping only $T^\top T=I$ turns
+\eqref{eq:ncut-trace} into a problem solved exactly by linear algebra.
+
+\begin{theorem}[Ky Fan]
+\label{thm:kyfan}
+Let $M\in\bbR^{n\times n}$ be symmetric with eigenvalues
+$\lambda_1\le\dots\le\lambda_n$ and orthonormal eigenvectors $u_1,\dots,u_n$. Then
+$\min_{T^\top T=I_k}\operatorname{tr}(T^\top MT)=\sum_{m=1}^k\lambda_m$,
+attained at $T=[u_1,\dots,u_k]$ (and at any $TR$ with $R$ orthogonal).
+\end{theorem}
+
+The relaxed solution of the Ncut problem is therefore the matrix $U_k$ of the
+first $k$ eigenvectors of $L_{\mathrm{sym}}$, and $\sum_{m\le k}\lambda_m$ is a
+lower bound on the optimal normalized cut. The relaxation is not tight in
+general \citep{guattery1998quality}, so the continuous solution has to be
+rounded back to a partition; this is what the $k$-means step of the algorithm
+below does. Theorem~\ref{thm:kyfan} also explains the rotation ambiguity: only the
+subspace spanned by $U_k$ is identified, which is why the rounding step must be
+rotation invariant.
+
+\subsection{Cheeger's inequality and the eigengap}
+
+For $k=2$ the relationship between the spectrum and the cut quality can be made
+quantitative. Define the \newterm{conductance} of a set and of the graph as
+\begin{equation}
+\phi(S)=\frac{\operatorname{cut}(S,\bar S)}{\min\{\operatorname{vol}(S),\operatorname{vol}(\bar S)\}},
+\qquad \phi_G=\min_{S}\phi(S).
+\label{eq:conductance}
+\end{equation}
+
+\begin{theorem}[Cheeger inequality; see, e.g., \citealp{lee2014multiway}]
+\label{thm:cheeger}
+If $\lambda_2$ is the second smallest eigenvalue of $L_{\mathrm{sym}}$, then
+$\frac{\lambda_2}{2}\le\phi_G\le\sqrt{2\lambda_2}$.
+\end{theorem}
+
+A small $\lambda_2$ thus certifies the existence of a set with small
+conductance, and the proof of the upper bound is constructive: a sweep over the
+entries of the rescaled second eigenvector finds such a set. Higher-order
+versions bound the best $k$-way partition by $\lambda_k$ \citep{lee2014multiway}.
+In the same spirit, a large \newterm{eigengap} $\lambda_{k+1}-\lambda_k$ indicates that
+the first $k$ eigenvectors span a subspace that is stable under perturbation:
+by the Davis--Kahan $\sin\Theta$ theorem \citep{davis1970rotation}, if
+$\tilde L = L_{\mathrm{sym}} + E$ then the angle between the $k$-dimensional bottom
+eigenspaces of $L_{\mathrm{sym}}$ and $\tilde L$ satisfies
+\begin{equation}
+\|\sin\Theta(U_k,\tilde U_k)\| \le \frac{\|E\|}{\lambda_{k+1}-\lambda_k}.
+\label{eq:daviskahan}
+\end{equation}
+Viewing a real graph as the idealized block-disconnected graph of
+Proposition~\ref{prop:components} plus a perturbation $E$ formed by the
+between-cluster edges, Eq.~\eqref{eq:daviskahan} says that the computed embedding is
+close to the piecewise-constant indicator embedding precisely when the eigengap is
+large compared with the weight of the inter-cluster edges. This motivates the
+\newterm{eigengap heuristic}: choose $k$ maximizing $\lambda_{k+1}-\lambda_k$.
+
+\subsection{The Ng--Jordan--Weiss algorithm}
+
+The normalized spectral clustering algorithm of \citet{ng2002spectral} computes
+$U_k\in\bbR^{n\times k}$, the first $k$ eigenvectors of $L_{\mathrm{sym}}$, projects
+each row onto the unit sphere, $\tilde u_i=u_i/\|u_i\|$, and runs $k$-means on the
+rows $\tilde u_i$. The row normalization corrects the degree scaling of the
+eigenvectors: in the ideal case of Proposition~\ref{prop:components} the rows of
+$U_k$ for a component $C_m$ are all multiples $\sqrt{d_i}\,q_m$ of the same vector
+$q_m$, and the normalization maps them to the single point $q_m/\|q_m\|$; the $k$
+points for different components are orthogonal, so $k$-means separates them
+trivially. In the perturbed case the rows concentrate around $k$ nearly
+orthogonal directions, which is the regime where the rounding is reliable.
+
+\subsection{Regularization for heterogeneous degrees}
+\label{sec:regularization}
+
+The previous argument implicitly assumes that degrees are not too small. In sparse
+graphs with heavy-tailed degree distributions, as connectomes are, the bottom
+eigenvectors of $L_{\mathrm{sym}}$ tend to localize on small, weakly attached
+subgraphs (``dangling trees'' and low-degree peripheral vertices), whose tiny
+volume makes their normalized cut small even though they carry no large-scale
+structure \citep{le2017concentration,zhang2018understanding}. Spectral clustering then
+returns one giant cluster plus many tiny ones.
+
+\citet{amini2013pseudo} and \citet{qin2013regularized} proposed to regularize the
+graph before computing the Laplacian. We use the version that adds a weak edge
+between every pair of vertices,
+\begin{equation}
+A_\tau = A + \frac{\tau}{n}\mathbf 1\mathbf 1^\top,\qquad D_\tau = D + \tau I,
+\qquad
+L_{\mathrm{sym},\tau}=I-D_\tau^{-1/2}A_\tau D_\tau^{-1/2} .
+\label{eq:regularized}
+\end{equation}
+Under the degree-corrected stochastic block model, \citet{qin2013regularized} show
+that with $\tau$ of the order of the average degree the misclustering rate is
+controlled by the smallest \emph{regularized} degree $d_{\min}+\tau$ instead of
+$d_{\min}$, which removes the dependence on low-degree vertices.
+\citet{le2017concentration} prove that, after regularization, the Laplacian of a
+sparse random graph concentrates around its expectation even when the average degree
+is bounded, while without regularization it does not. Two properties make
+Eq.~\eqref{eq:regularized} attractive computationally:
+$A_\tau$ is still symmetric and nonnegative, so all results above apply; and
+$A_\tau x = Ax + \frac{\tau}{n}\mathbf 1(\mathbf 1^\top x)$ costs only $O(\operatorname{nnz}(A)+n)$,
+so the dense matrix never needs to be formed.
+
+A useful way to see the effect of $\tau$ is through conductance: since
+$\operatorname{vol}_\tau(S)=\operatorname{vol}(S)+\tau|S|$ and
+$\operatorname{cut}_\tau(S,\bar S)=\operatorname{cut}(S,\bar S)+\tau|S||\bar S|/n$,
+a set of $s$ low-degree vertices that was cheap to cut now pays at least
+$\tau s(n-s)/n$, so its regularized conductance is bounded below by roughly
+$(n-s)/n\cdot\tau/(\bar d_S+\tau)$, where $\bar d_S$ is the mean degree in $S$.
+Small sets are no longer favored merely because they are small.
+
+\subsection{Directed graphs: co-clustering with the singular value decomposition}
+
+Synaptic connections are directed. Symmetrizing with $(A+A^\top)/2$ treats a
+neuron that sends to a population and a neuron that receives from it as equivalent.
+\citet{rohe2016coclustering} proposed DI-SIM, which keeps the two roles apart. Let
+$O=\operatorname{diag}(A\mathbf 1)+\tau I$ and $P=\operatorname{diag}(A^\top\mathbf 1)+\tau I$ be
+the regularized out- and in-degree matrices and define
+\begin{equation}
+L_\tau = O^{-1/2} A_\tau P^{-1/2} = U\Sigma V^\top .
+\label{eq:disim}
+\end{equation}
+The left singular vectors $U$ are the eigenvectors of $L_\tau L_\tau^\top$, whose
+$(i,j)$ entry is a degree-normalized count of \emph{common targets} of $i$ and $j$
+(bibliometric coupling); the right singular vectors $V$ are the eigenvectors of
+$L_\tau^\top L_\tau$, which counts \emph{common sources} (co-citation). Clustering
+the rows of $U_k$ groups vertices by their sending pattern and clustering $V_k$
+groups them by their receiving pattern. Under the stochastic co-blockmodel, in
+which each vertex has a sending block and a possibly different receiving block,
+these two partitions estimate the two blocks consistently
+\citep{rohe2016coclustering}. For a neuron the natural reading is that the sending
+cluster describes where its axon goes and the receiving cluster where its dendrites
+collect input.
+
+\subsection{Spectral embeddings as dimensionality reduction}
+\label{sec:eigenmaps}
+
+The matrix $U_k$ is not only an intermediate step of a clustering algorithm: it is
+the \newterm{Laplacian eigenmap} of the graph \citep{belkin2003laplacian}. Laplacian
+eigenmaps solve
+\begin{equation}
+\min_{Y\in\bbR^{n\times k}}\ \operatorname{tr}(Y^\top LY)
+=\frac12\sum_{i,j}A_{ij}\|y_i-y_j\|^2
+\quad\text{s.t.}\quad Y^\top DY=I,\ Y^\top D\mathbf 1=0,
+\label{eq:eigenmaps}
+\end{equation}
+which is the same problem as the Ncut relaxation of Theorem~\ref{thm:ncut} without
+the trivial eigenvector. The embedding places strongly connected vertices close
+together, and it is the same construction that underlies diffusion maps
+\citep{coifman2006diffusion}, since $D^{-1}A=I-L_{\mathrm{rw}}$ is the transition matrix
+of the random walk on $G$, and that UMAP uses as its default initialization
+\citep{mcinnes2018umap}. Spectral clustering is therefore ``dimensionality reduction
+followed by $k$-means'': the clustering quality depends on how well the
+$k$-dimensional embedding separates the groups, which can be measured directly with
+geometric internal criteria on the rows of $\tilde U_k$.
+
+\subsection{Validation criteria}
+\label{sec:criteria}
+
+We use three families of criteria.
+
+\paragraph{External.} Given a reference labeling, the \newterm{Adjusted Rand Index}
+\citep{hubert1985comparing} counts pairs of objects on which the partition and the
+reference agree, corrected so that its expectation under random labelings with the
+same cluster sizes is $0$ (and $1$ for identical partitions). The
+\newterm{Normalized Mutual Information}
+$\operatorname{NMI}(Y,C)=2I(Y;C)/(H(Y)+H(C))$ \citep{strehl2002cluster} measures the
+information shared by the partition and the reference. ARI penalizes splitting a
+reference class across clusters much more than NMI does, so the two together
+distinguish ``wrong'' partitions from ``finer'' ones.
+
+\paragraph{Internal, geometric.} The \newterm{silhouette} of a point,
+$s_i=(b_i-a_i)/\max(a_i,b_i)$, compares its mean distance $a_i$ to its own cluster with
+the mean distance $b_i$ to the nearest other cluster \citep{rousseeuw1987silhouettes}.
+The \newterm{Davies--Bouldin index} $\operatorname{DB}=\frac1k\sum_m\max_{m'\ne m}
+(\sigma_m+\sigma_{m'})/\|c_m-c_{m'}\|$, with $\sigma_m$ the mean distance to the centroid
+$c_m$, averages the worst-case ratio of within-cluster scatter to between-centroid
+separation \citep{davies1979cluster}; lower is better. Both are computed on the
+normalized spectral embedding, where Euclidean distances are meaningful.
+
+\paragraph{Internal, graph-based.} The \newterm{modularity}
+\citep{newman2004finding}
+\begin{equation}
+Q=\sum_{m}\left[\frac{W_{mm}}{\operatorname{vol}(V)}-\left(\frac{\operatorname{vol}(S_m)}{\operatorname{vol}(V)}\right)^2\right],
+\qquad W_{mm}=\sum_{i,j\in S_m}A_{ij},
+\label{eq:modularity}
+\end{equation}
+compares the fraction of edge weight inside clusters with the fraction expected in a
+random graph with the same degrees. We also report the mean conductance
+$\frac1k\sum_m\phi(S_m)$ (Eq.~\ref{eq:conductance}), which is directly related to
+the Ncut objective, and the \newterm{coverage}
+$\sum_mW_{mm}/\operatorname{vol}(V)$. These criteria evaluate the partition on the
+graph itself, with no reference to coordinates or labels.

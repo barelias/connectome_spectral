@@ -1,0 +1,73 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Whole-brain connectomes.}
+The FlyWire consortium released the first complete synaptic wiring diagram of an
+adult brain, that of the female \emph{Drosophila melanogaster}: about $1.4\times10^5$
+proofread neurons, $5.4\times10^7$ synapses, and $2.7\times10^6$ connections at the
+default threshold of five synapses per connection \citep{dorkenwald2024neuronal}. Synapses were detected
+automatically \citep{buhmann2021automatic}, each was assigned a predicted
+neurotransmitter \citep{eckstein2024neurotransmitter}, and every neuron was annotated
+with a hierarchy of labels (flow, super class, cell class, cell type) and matched
+across hemispheres and to the earlier hemibrain dataset
+\citep{schlegel2024whole,scheffer2020connectome}. The visual system was typed in a
+companion study \citep{matsliah2024neuronal}. The anatomical reference frame of all
+these works is the set of neuropils defined by \citet{ito2014systematic}: regions of
+dense synaptic neuropil delimited by glial and fiber boundaries. Neuropils are thus
+defined morphologically, and the extent to which they also correspond to units of
+connectivity is not part of their definition.
+
+\paragraph{Network analysis of connectomes.}
+\citet{lin2024network} characterized the FlyWire graph with classical network
+statistics: degree and strength distributions, reciprocity, rich-club organization,
+and the spread of information from sensory neurons. Modular organization is a
+well-documented property of brain networks across scales and species
+\citep{sporns2016modular}, usually measured with modularity maximization
+\citep{newman2004finding} by greedy algorithms such as Louvain
+\citep{blondel2008fast} or Leiden \citep{traag2019louvain}. Modularity, however,
+has a resolution limit \citep{fortunato2007resolution} and a very degenerate
+landscape of near-optimal partitions \citep{fortunato2010community}, which makes the
+communities hard to compare with an external reference at a chosen granularity.
+Closest to our work, \citet{winding2023connectome} mapped the brain of the
+\emph{larval} \emph{Drosophila} (about $3{,}000$ neurons) and clustered neurons by
+a spectral embedding of the directed connectivity followed by hierarchical
+clustering, finding that the clusters align with known cell types and with the
+feedforward organization from sensory to output neurons. Their graph is two orders
+of magnitude smaller than the adult one, and the comparison with anatomy was
+qualitative. Connectivity is also the basis of cell typing in the adult fly: the
+hemibrain and FlyWire types were refined by clustering neurons on the cosine
+similarity of their input and output partners
+\citep{scheffer2020connectome,schlegel2024whole}, which is a fine-grained,
+type-level use of the same signal we explore at the regional level.
+
+\paragraph{Spectral clustering and community detection.}
+Spectral clustering goes back to the normalized cut of \citet{shi2000normalized} and
+the algorithm of \citet{ng2002spectral}; \citet{vonluxburg2007tutorial} gives a
+unified account. Its statistical behavior on networks is understood through the
+stochastic block model \citep{holland1983stochastic} and its degree-corrected
+variant \citep{karrer2011stochastic}: spectral methods recover planted partitions
+consistently as the graph grows \citep{rohe2011spectral,sussman2012consistent}. In
+sparse graphs with heterogeneous degrees, plain spectral clustering degrades because
+eigenvectors localize on low-degree vertices; regularization fixes this
+\citep{amini2013pseudo,qin2013regularized,le2017concentration}, and
+\citet{zhang2018understanding} explain why through conductance. For directed graphs,
+\citet{malliaros2013directed} survey the alternatives; we use the DI-SIM
+co-clustering of \citet{rohe2016coclustering}, which separates sending and receiving
+roles. The spectral embedding at the core of these methods is the Laplacian eigenmap
+of \citet{belkin2003laplacian}, a classical nonlinear dimensionality reduction that
+is closely related to diffusion maps \citep{coifman2006diffusion} and initializes UMAP
+\citep{mcinnes2018umap}.
+
+\paragraph{Clustering the fly brain by features.}
+This paper follows a previous study of ours \citep{barbosa2026flybrain}, which
+asked whether unsupervised clustering of per-neuron \emph{feature vectors} recovers
+FlyWire's neuropils. In that study, Ward's agglomerative method
+\citep{ward1963hierarchical} and HDBSCAN \citep{campello2013density} recovered
+anatomical groups well only from position features (an ARI of $0.84$ against three
+coarse anatomical classes, rising to $0.97$ when each neuron was described by the
+centroids of its pre- and postsynaptic sites), while features summarizing
+connectivity (in/out strength, degree, effective number of partners, input/output
+ratio) and neurotransmitter profiles stayed below an ARI of $0.15$. Those
+connectivity features, however, were \emph{aggregates}: they described how much a
+neuron is connected but discarded \emph{to whom}. The present work keeps the identity
+of the partners by clustering the graph itself.

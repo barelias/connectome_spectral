@@ -1,0 +1,455 @@
+\section{Experiments and Results}
+\label{sec:experiments}
+
+We report seven experiments. E0 describes the graph. E1 studies symmetric regularized
+spectral clustering over a grid of regularization strengths and numbers of clusters,
+and selects both without labels. E2 compares it with graph and spatial baselines. E3
+looks inside the selected partition. E4 restricts the analysis to the central brain
+and to its hemispheric organization. E5 uses the directed co-clustering to separate
+sending and receiving roles. E6 blends wiring and space, and E7 measures stability.
+All numbers are computed on the full graph without subsampling, except Ward's method,
+and every table and figure is produced by the scripts of
+Section~\ref{sec:reproducibility}.
+
+\subsection{E0: the graph}
+\label{sec:e0}
+
+\begin{table}[t]
+\centering
+\caption{The FlyWire v783 neuron graph used in this work.}
+\label{tab:graph}
+\begin{tabular}{lr}
+\toprule
+Quantity & Value \\
+\midrule
+Neurons (largest weakly connected component) & 132{,}473 \\
+Directed connections ($\ge5$ synapses) & 2{,}698{,}137 \\
+Synapses on those connections & 34{,}114{,}021 \\
+Density & $1.5\times10^{-4}$ \\
+Reciprocity (fraction of connections with a reverse connection) & 0.14 \\
+Out-degree: median / maximum & 12 / 6{,}399 \\
+In-degree: median / maximum & 10 / 5{,}080 \\
+Mean weighted degree of $A_s$ ($\bar d$) & 48.2 \\
+\midrule
+Neurons with \texttt{clear\_super\_class} / \texttt{neuropil} label & 109{,}064 / 111{,}441 \\
+Classes: \texttt{super\_class}, \texttt{neuropil\_group}, \texttt{central\_group}, \texttt{neuropil} & 10, 24, 22, 70 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:graph} summarizes the graph. The release has $1.68\times10^7$
+(presynaptic, postsynaptic, neuropil) rows; summing over neuropils gives
+$1.51\times10^7$ neuron pairs, and the five-synapse threshold leaves $2.7\times10^6$
+connections among $132{,}473$ annotated neurons. The graph is sparse (a neuron connects to $0.015\%$ of
+the others) and strongly heterogeneous: the degree distributions are heavy-tailed
+(Figure~\ref{fig:degrees}), with medians of 10 to 12 partners and maxima above
+$5{,}000$, reached by the large visual interneuron CT1, whose arbor spans the whole
+optic lobe. This is the regime in which the theory of
+Section~\ref{sec:regularization} predicts that unregularized spectral clustering fails.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_degrees.pdf}
+\caption{Complementary cumulative distributions of degree (left) and total synapse
+count (right) on log-log axes. The tails span three orders of magnitude.}
+\label{fig:degrees}
+\end{figure}
+
+\subsection{E1: regularization and number of clusters}
+\label{sec:e1}
+
+We computed the 60 leading eigenvectors of $L_{\mathrm{sym},\tau}$ for
+$\tau/\bar d\in\{0,0.01,0.03,0.1,0.3,1,3,10\}$ (each Lanczos run took 6 to 9 seconds)
+and clustered with $k\in\{3,5,10,15,20,25,30,40,50\}$, plus the eigengap value of $k$.
+Figure~\ref{fig:tauk} shows four criteria over the grid.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_tau_k.pdf}
+\caption{Symmetric spectral clustering over regularization $\tau$ (rows, in units of the
+mean degree $\bar d$) and number of clusters $k$ (columns). Three external criteria and
+the label-free modularity. The orange box marks the configuration selected without
+labels ($\tau=0.03\,\bar d$, by maximal mean modularity, and $k=7$, by the eigengap).}
+\label{fig:tauk}
+\end{figure}
+
+\paragraph{Without regularization the method fails, and the silhouette does not notice.}
+At $\tau=0$ and $k\in\{3,5\}$, $99.8\%$ of the neurons fall in a single cluster and the
+remaining handful of clusters contain a few hundred neurons each: every external index
+is zero, and so is modularity. These small clusters are exactly the weakly attached
+peripheral subgraphs that dominate the bottom of the unregularized spectrum
+(Section~\ref{sec:regularization}). Strikingly, the internal geometric criteria rate this
+degenerate partition as the \emph{best} of the whole study: silhouette $0.99$ and
+Davies--Bouldin $0.49$. In the row-normalized embedding, the few localized eigenvectors
+place the peripheral neurons on isolated points of the sphere and everyone else on
+another, which is a perfectly ``compact and separated'' configuration. Silhouette and
+Davies--Bouldin measure the geometry of the embedding, not whether the embedding
+captures the graph; the graph-based modularity, which is zero, does. From $k=10$ on the
+localized eigenvectors are exhausted and the unregularized method starts to find real
+structure, reaching an ARI of $0.71$ with the neuropil groups at $k=19$.
+
+\paragraph{Too much regularization over-smooths.}
+The default recommended in the literature, $\tau=\bar d$ \citep{qin2013regularized},
+performs poorly here: at $k\le5$ one cluster still holds $86$ to $91\%$ of the
+neurons, and the best ARI against the neuropil groups is $0.36$. With $\tau$ comparable
+to the degrees, the rank-one term $\frac{\tau}{n}\mathbf 1\mathbf 1^\top$ weighs as much
+as the real edges of a typical neuron (median degree 10 to 12), blurring the boundaries
+between communities; the leading eigenvectors then partially follow degree rather than
+community. The spectra in Figure~\ref{fig:spectra} make this visible: larger $\tau$
+lifts all nontrivial eigenvalues of $L_{\mathrm{sym},\tau}$ towards one and shrinks the
+gaps that separate the community eigenvectors from the bulk.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_spectra.pdf}
+\caption{Left: the 60 smallest eigenvalues of $L_{\mathrm{sym},\tau}$ for several
+$\tau$. Without regularization many eigenvalues crowd near zero (localized
+eigenvectors); heavy regularization pushes the spectrum towards one. Right: eigengaps for
+$k=2,\dots,20$; the open circle marks the eigengap choice of $k$ for each $\tau$.}
+\label{fig:spectra}
+\end{figure}
+
+\paragraph{Label-free selection lands on the best region.}
+Between the two failure modes there is a broad optimum around $\tau\in[0.01,0.1]\,\bar d$.
+We select $\tau$ \emph{without labels}, as the value that maximizes the mean modularity
+over the $k$ grid. Modularity peaks at $\tau=0.03\,\bar d$ (mean $Q=0.643$, against
+$0.619$ at $0.01$, $0.625$ at $0.1$ and $0.542$ at $\bar d$), and the eigengap of that
+spectrum selects $k=7$. This configuration is, a posteriori, the best of the grid on
+the main reference: ARI $0.949$ and NMI $0.807$ against the 24 neuropil groups
+(Table~\ref{tab:selected}). At $k=3$ the same embedding separates the central brain
+and the two optic lobes with an ARI of $0.959$. For comparison, the best result of our
+previous feature-based study on this three-class reference was an ARI of $0.97$,
+obtained by HDBSCAN on the pre- and postsynaptic centroids of every neuron after
+discarding a large fraction of the neurons as noise \citep{barbosa2026flybrain}; the
+spectral partition assigns every neuron.
+
+\begin{table}[t]
+\centering
+\caption{The configuration selected without labels ($\tau=0.03\,\bar d$, $k=7$) and the
+degenerate unregularized partition ($\tau=0$, $k=3$). External indices are computed on
+the neurons that have each label. $\uparrow$/$\downarrow$: higher/lower is better.}
+\label{tab:selected}
+\begin{tabular}{lcc}
+\toprule
+ & $\tau=0.03\,\bar d$, $k=7$ & $\tau=0$, $k=3$ \\
+\midrule
+Largest cluster (fraction of neurons) & 0.34 & 0.998 \\
+ARI / NMI, \texttt{neuropil\_group} (24) $\uparrow$ & \textbf{0.949} / \textbf{0.807} & $-0.001$ / 0.002 \\
+ARI, \texttt{clear\_super\_class} (3) $\uparrow$ & 0.843 & 0.000 \\
+ARI, \texttt{super\_class} (10) $\uparrow$ & 0.361 & 0.002 \\
+ARI, \texttt{central\_group} (22) $\uparrow$ & 0.275 & 0.000 \\
+NMI, \texttt{neuropil} (70) $\uparrow$ & 0.645 & 0.006 \\
+\midrule
+Silhouette (embedding) $\uparrow$ & 0.720 & \textbf{0.989} \\
+Davies--Bouldin (embedding) $\downarrow$ & 0.781 & \textbf{0.494} \\
+Modularity $Q$ (graph) $\uparrow$ & \textbf{0.666} & 0.000 \\
+Mean conductance (graph) $\downarrow$ & \textbf{0.156} & 0.391 \\
+Coverage (graph) $\uparrow$ & 0.884 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{External indices decrease with $k$, and why that is not a failure.}
+Across all $\tau$, the ARI against the coarse references falls as $k$ grows beyond 10
+(Figure~\ref{fig:tauk}), while the NMI against the 70 neuropils stays between $0.48$
+and $0.65$ and the ARI against the central-brain groups \emph{increases}, from about
+$0.2$ at $k=5$ to between $0.4$ and $0.47$ for $k$ between 25 and 40. The two optic lobes contain three
+quarters of the labeled neurons, and ARI, which counts pairs, is dominated by them: once
+$k$ is large enough to split each optic lobe into its columns and layers (medulla,
+lobula, lobula plate), the many pairs inside each optic lobe that the reference puts
+together are separated and ARI falls, even though the partition of the central brain is
+improving. This is why the stricter \texttt{central\_group} reference is needed, and it is
+analyzed in Section~\ref{sec:e4}.
+
+\subsection{E2: comparison with graph and spatial baselines}
+\label{sec:e2}
+
+Figure~\ref{fig:methods} and Table~\ref{tab:baselines} compare the selected spectral
+configuration with Louvain on the same graph and with $k$-means, Ward and HDBSCAN on
+the annotation coordinates.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_methods.pdf}
+\caption{Regularized spectral clustering (RSC, $\tau=0.03\,\bar d$) versus Louvain on the
+same wiring graph and three methods on spatial coordinates, as a function of the number
+of clusters (Louvain and HDBSCAN choose it themselves).}
+\label{fig:methods}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Methods at comparable granularity. RSC uses the label-free $\tau$; for Louvain we
+list the resolutions closest in $k$. HDBSCAN discards $26\%$ of the neurons as noise,
+which are excluded from its scores.}
+\label{tab:baselines}
+\small
+\begin{tabular}{llrccccc}
+\toprule
+Input & Method & $k$ & ARI clear (3) & ARI group (24) & ARI central (22) & NMI npil (70) & $Q$ \\
+\midrule
+wiring   & RSC                       & 3  & \textbf{0.959} & 0.854 & 0.022 & 0.557 & 0.598 \\
+wiring   & RSC                       & 7  & 0.843 & \textbf{0.949} & 0.275 & \textbf{0.645} & 0.666 \\
+wiring   & RSC                       & 10 & 0.449 & 0.484 & 0.254 & 0.554 & \textbf{0.692} \\
+wiring   & RSC                       & 25 & 0.180 & 0.181 & 0.343 & 0.507 & 0.652 \\
+wiring   & Louvain ($\gamma=0.25$)   & 10 & 0.951 & 0.877 & 0.047 & 0.588 & 0.614 \\
+wiring   & Louvain ($\gamma=0.5$)    & 16 & 0.863 & 0.932 & 0.139 & 0.629 & 0.664 \\
+wiring   & Louvain ($\gamma=2$)      & 31 & 0.187 & 0.203 & \textbf{0.398} & 0.592 & 0.664 \\
+\midrule
+position & $k$-means                 & 3  & 0.647 & 0.598 & 0.097 & 0.376 & 0.383 \\
+position & Ward ($20$k sample)       & 3  & 0.452 & 0.467 & 0.085 & 0.356 & 0.318 \\
+position & $k$-means                 & 10 & 0.290 & 0.291 & 0.161 & 0.419 & 0.292 \\
+position & $k$-means                 & 25 & 0.143 & 0.154 & 0.249 & 0.444 & 0.232 \\
+position & HDBSCAN                   & 47 & 0.839 & 0.868 & 0.337 & 0.616 & 0.429 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations stand out. First, both graph methods beat the coordinate-based
+partitional methods by a wide margin at every granularity: at $k=3$, $k$-means on
+positions reaches an ARI of $0.65$ on the three-class reference against $0.96$ for the
+wiring graph, and Ward $0.45$. A single anchor point per neuron is a poor description of
+a neuron that innervates several neuropils, and globular clusters in space cut through
+the optic lobes, which are curved, layered structures. Only the density-based HDBSCAN,
+which follows the curved shapes and discards a quarter of the neurons as noise, is
+competitive with the graph, at $0.84$.
+
+Second, spectral clustering and Louvain reach similar quality on this graph: Louvain at
+resolution $0.5$ finds $16$ communities with an ARI of $0.93$ against the neuropil groups,
+close to the $0.95$ of RSC with $7$ clusters, and both attain modularities around
+$0.66$ to $0.69$. The two methods optimize related objectives (normalized cut and
+modularity are both ``few edges between groups relative to a degree-based null'') and
+agree on the dominant structure. The practical differences are of control and
+interpretability: RSC lets the analyst set $k$ directly and provides a spectrum to choose
+it, whereas Louvain's resolution parameter changes $k$ in jumps ($10$, $16$, $21$, $31$
+for $\gamma=0.25$, $0.5$, $1$, $2$) and is subject to the resolution limit
+\citep{fortunato2007resolution}; and RSC produces a continuous embedding that can be
+inspected (Section~\ref{sec:e3}) and reused.
+
+Third, the modularity column summarizes the main message: partitions of space are poor
+partitions of the wiring ($Q\approx0.23$ to $0.43$), while partitions of the wiring are
+good partitions of space at coarse granularity. Anatomy is, to a large extent, visible
+from the wiring; the converse does not hold.
+
+\subsection{E3: what the wiring clusters are}
+\label{sec:e3}
+
+Figure~\ref{fig:contingency} shows how each neuropil group is distributed over the seven
+clusters of the selected partition, and Figure~\ref{fig:brainmap} paints the clusters,
+which were computed from the wiring alone, at the positions of the neurons.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/fig_contingency_k7.pdf}
+\caption{Contingency of the selected partition ($\tau=0.03\,\bar d$, $k=7$): for each
+neuropil group (rows, with number of neurons), the fraction of its neurons in each
+wiring cluster (columns). Values below $0.1$ are not printed.}
+\label{fig:contingency}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_brain_map_k7.pdf}
+\caption{The seven wiring clusters drawn at the annotation coordinates of each neuron
+(frontal and dorsal projections). No coordinate was used to compute the clusters.}
+\label{fig:brainmap}
+\end{figure}
+
+The partition is strikingly interpretable. Two clusters (C0 and C1, $34\%$ of the
+neurons each) are the right and left optic lobes, each recovered with purity $1.00$.
+C6 contains the entire central complex (protocerebral bridge, fan-shaped body, ellipsoid
+body, noduli), the navigation center of the insect brain. C4 groups the antennal lobes,
+the lateral horns and the mushroom bodies of \emph{both} hemispheres ($97$ to $100\%$ of
+each), which is the olfactory pathway from first-order processing in the antennal lobe
+to the innate (lateral horn) and learned (mushroom body) olfactory centers. C5 holds
+$74\%$ of the gnathal ganglia, the subesophageal region that contains many motor and
+gustatory circuits. C3 gathers the ventrolateral and ventromedial neuropils, the lateral
+complex and the periesophageal neuropils, where visual projection neurons arriving from
+the optic lobes meet descending premotor pathways; and C2 holds about half of the
+superior neuropils, the main association area of the protocerebrum.
+
+Two properties of this partition explain the numbers of Section~\ref{sec:e1}. Clusters
+are \emph{functional systems spanning several neuropils} rather than single neuropils: the
+olfactory cluster contains five different neuropil groups, and this is precisely what the
+reference labels cannot express. And the central clusters are \emph{bilateral}: the left
+and right antennal lobes, lateral horns and superior neuropils share a cluster, while the
+reference separates them by hemisphere. Both properties lower the ARI against the
+sided central-brain reference without being errors of the method; they are a statement
+about how the central brain is wired.
+
+The spectral embedding itself, visualized with UMAP \citep{mcinnes2018umap} in
+Figure~\ref{fig:umap}, shows the same organization as geometry: the optic lobes are two
+large, compact masses connected to the rest by a thin bridge of visual projection
+neurons, and the central brain appears as a set of elongated branches, one per system,
+as expected from Laplacian eigenmaps of a graph composed of loosely coupled modules
+(Section~\ref{sec:eigenmaps}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/fig_umap.pdf}
+\caption{UMAP of the normalized spectral embedding ($k=10$ eigenvectors, $40{,}000$
+random neurons), colored by the seven most frequent neuropil groups.}
+\label{fig:umap}
+\end{figure}
+
+\subsection{E4: the central brain and its hemispheres}
+\label{sec:e4}
+
+To examine the central brain without the optic lobes dominating, we clustered the
+subgraph induced by the $32{,}269$ neurons annotated as central (its largest connected
+component, $1.6\times10^6$ nonzeros after symmetrization), with the same algorithm.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_central.pdf}
+\caption{Spectral clustering of the central-brain subgraph, for several $\tau$.}
+\label{fig:central}
+\end{figure}
+
+Agreement with anatomy is markedly lower inside the central brain
+(Figure~\ref{fig:central}): the ARI against the 22 sided central groups peaks around
+$0.38$ to $0.40$ for $k$ between 10 and 15, and the NMI against the individual neuropils
+reaches $0.68$ at $k=25$. Modularity peaks at $k\approx10$ ($Q=0.64$), lower than for
+the whole brain. The central brain is therefore less modular than the brain as a whole,
+and its modules agree only moderately with the neuropil boundaries.
+
+The hemisphere analysis (Table~\ref{tab:hemisphere}) refines this. For each cluster we
+measured the fraction of its labeled neurons on the majority side, calling it
+unilateral when this fraction is at least $0.9$ and bilateral when it is below $0.7$. At
+coarse granularity the clusters are overwhelmingly bilateral: in the selected partition of
+the whole brain ($k=7$), $94\%$ of the central neurons lie in bilateral clusters, and
+removing the side from the reference raises the ARI from $0.28$ to $0.36$. At $k=10$ on
+the central subgraph, removing the side raises it from $0.38$ to $0.46$. As $k$ grows,
+the method begins to split systems by hemisphere: at $k=25$ on the whole brain, 16 of the
+25 clusters are unilateral, and the side-aware reference becomes the better match.
+Several clusters, however, remain bilateral at every $k$, holding between a third and a
+half of the central neurons at the finest granularities tested. Midline structures such as
+the central complex and commissural systems, whose neurons connect the two hemispheres,
+are the natural candidates; identifying them cluster by cluster with the cell-type
+annotations is left for future work.
+
+\begin{table}[t]
+\centering
+\caption{Hemispheric organization of the wiring clusters. ARI and NMI against the
+central-brain groups with (sided) and without (sideless) the hemisphere, number of
+unilateral ($\ge90\%$ one side) and bilateral ($<70\%$) clusters, and fraction of central
+neurons in bilateral clusters.}
+\label{tab:hemisphere}
+\small
+\begin{tabular}{lrcccccc}
+\toprule
+Graph & $k$ & ARI sided & ARI sideless & NMI sided & NMI sideless & uni / bi & in bilateral \\
+\midrule
+whole brain & 5  & 0.197 & 0.227 & 0.435 & 0.461 & 2 / 3  & 0.88 \\
+whole brain & 7  & 0.275 & \textbf{0.362} & 0.496 & 0.542 & 2 / 5  & 0.94 \\
+whole brain & 10 & 0.254 & 0.323 & 0.458 & 0.501 & 4 / 5  & 0.95 \\
+whole brain & 25 & 0.343 & 0.402 & 0.571 & 0.571 & 16 / 7 & 0.69 \\
+whole brain & 30 & \textbf{0.429} & 0.393 & 0.621 & 0.584 & 21 / 8 & 0.52 \\
+\midrule
+central only & 5  & 0.288 & 0.403 & 0.475 & 0.545 & 0 / 5  & 1.00 \\
+central only & 10 & 0.376 & \textbf{0.458} & 0.579 & 0.578 & 3 / 7  & 0.69 \\
+central only & 15 & \textbf{0.385} & 0.279 & 0.602 & 0.546 & 7 / 8  & 0.44 \\
+central only & 25 & 0.359 & 0.248 & 0.626 & 0.565 & 13 / 10 & 0.33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{E5: sending and receiving roles}
+\label{sec:e5}
+
+DI-SIM clusters each neuron twice, by the targets of its outputs (sending) and by the
+sources of its inputs (receiving). We ran it for
+$\tau/\bar d\in\{0.03,0.1,0.3,1\}$; the label-free modularity criterion again selects
+$\tau=0.03\,\bar d$ (mean $Q=0.567$ against $0.439$ at $\bar d$). Figure~\ref{fig:disim}
+and Table~\ref{tab:disim} summarize the results.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_disim.pdf}
+\caption{Directed co-clustering. Left and center: agreement with anatomy of the sending,
+receiving and joint partitions. Right: agreement between a neuron's sending and receiving
+clusters; it decreases with $k$.}
+\label{fig:disim}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{DI-SIM at $\tau=0.03\,\bar d$.}
+\label{tab:disim}
+\small
+\begin{tabular}{rlccccc}
+\toprule
+$k$ & Side & ARI clear (3) & ARI group (24) & NMI npil (70) & $Q$ & ARI(send, receive) \\
+\midrule
+3  & send    & 0.953 & 0.804 & 0.512 & 0.540 & \multirow{3}{*}{0.736} \\
+3  & receive & 0.975 & 0.749 & 0.509 & 0.555 & \\
+3  & joint   & \textbf{0.993} & 0.860 & 0.566 & 0.585 & \\
+\midrule
+5  & send    & 0.838 & 0.860 & 0.568 & 0.603 & \multirow{3}{*}{0.729} \\
+5  & receive & 0.856 & 0.808 & 0.582 & 0.617 & \\
+5  & joint   & 0.876 & \textbf{0.922} & 0.623 & 0.647 & \\
+\midrule
+10 & send    & 0.778 & 0.888 & 0.622 & 0.613 & \multirow{3}{*}{0.626} \\
+10 & receive & 0.664 & 0.676 & 0.595 & 0.606 & \\
+10 & joint   & 0.791 & 0.830 & \textbf{0.633} & 0.627 & \\
+\midrule
+25 & send    & 0.183 & 0.186 & 0.583 & 0.553 & \multirow{3}{*}{0.360} \\
+25 & receive & 0.180 & 0.163 & 0.520 & 0.562 & \\
+25 & joint   & 0.175 & 0.168 & 0.561 & 0.584 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two results are worth noting. The joint embedding, which combines both roles, gives the
+best three-class separation of the study, an ARI of $0.993$ at $k=3$: a neuron's inputs
+and outputs together identify its hemisphere-level compartment almost perfectly. And the
+sending and receiving partitions agree less as $k$ grows: their ARI falls from $0.74$ at
+$k=3$ to $0.36$ at $k=25$ and $0.27$ at $k=50$. At coarse scales neurons send to and
+receive from the same system, but at finer scales the two roles diverge, which is what one
+expects from a circuit with feedforward pathways (for example, from the antennal lobe to the
+lateral horn and mushroom body). For $k\ge10$ the sending partition is closer to anatomy than
+the receiving one (NMI $0.58$ versus $0.52$ at $k=25$), suggesting that where a neuron sends
+its output is a better predictor of the neuropil where most of its synapses lie than where
+its input comes from.
+
+\subsection{E6: how much is wiring, how much is space}
+\label{sec:e6}
+
+Figure~\ref{fig:hybrid} shows the blend $W(\alpha)$ of Eq.~\eqref{eq:blend}, from the
+spatial nearest-neighbor graph ($\alpha=0$) to the wiring graph ($\alpha=1$), at the
+selected regularization.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_hybrid.pdf}
+\caption{Blending a spatial $k$NN affinity ($\alpha=0$) and the wiring graph
+($\alpha=1$). Left and center: agreement with anatomy; right: modularity of the partition
+on the wiring graph.}
+\label{fig:hybrid}
+\end{figure}
+
+At $\alpha=0$ the method is spectral clustering of point positions, and it reproduces the
+picture of the coordinate baselines: good at $k=3$ (ARI $0.93$ on the three-class
+reference, better than $k$-means' $0.65$ because the $k$NN graph follows the curved optic
+lobes) but poor at $k=7$, with an ARI of $0.36$ against the neuropil groups. Adding only
+$10\%$ of wiring raises it to $0.83$, and from $\alpha=0.5$ on it stays at $0.94$ to
+$0.95$. The curves are nearly flat between $\alpha=0.5$ and $\alpha=1$, meaning that once
+the wiring is present, position adds almost nothing at the scale of the neuropil
+groups. The ARI against the central-brain groups is noisier, with maxima at intermediate
+$\alpha$ ($0.41$ at $\alpha=0.5$ for $k=7$, $0.47$ at $\alpha=0.9$ for $k=25$), indicating
+some complementarity between the two sources inside the central brain, where neighboring
+neuropils are densely interconnected and space helps to separate them. Modularity on the
+wiring graph increases monotonically with $\alpha$, as it must.
+
+\subsection{E7: stability}
+\label{sec:e7}
+
+To test whether the selected partition is a robust property of the connectome or an
+artifact of particular connections, we deleted a random $20\%$ of the undirected
+connections, recomputed the embedding and the clustering, and compared the result with
+the partition of the full graph, ten times. The ARI with the full-graph partition was
+$0.979\pm0.0004$ (range $0.979$ to $0.980$), and the ARI against the neuropil groups
+stayed at $0.937\pm0.001$. Changing only the $k$-means initialization on the full graph
+gives ARI $0.9999$ between runs. The partition is therefore determined by the bulk of the
+wiring, not by individual connections, and it would survive the level of reconstruction
+error expected in a connectome of this scale.
