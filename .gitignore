@@ -21,10 +21,4 @@ paper/*.toc
 .DS_Store
 .vscode/
 .idea/
-slides/*.aux
-slides/*.log
-slides/*.nav
-slides/*.out
-slides/*.snm
-slides/*.toc
 results/log_*.txt

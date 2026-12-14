@@ -1,5 +1,7 @@
 # Wiring without coordinates
 
+**Paper (PDF): [`paper/main.pdf`](paper/main.pdf)**
+
 Spectral clustering of the *Drosophila melanogaster* whole-brain connectome (FlyWire v783):
 how much of the brain's neuropil anatomy can be recovered from **who connects to whom**,
 with no spatial information at all?
@@ -20,7 +22,6 @@ src/spectral_connectome/
   figures.py       paper figures -> paper/figures/
 tests/             spectral code vs dense eigendecomposition and planted partitions
 paper/             LaTeX source (arXiv template) and compiled PDF
-slides/            presentation
 results/           CSV/JSON outputs of every stage (versioned)
 ```
 
@@ -48,7 +49,6 @@ uv run python -m spectral_connectome.figures
 
 # paper
 cd paper && tectonic main.tex
-cd ../slides && tectonic slides.tex
 ```
 
 | Stage | What it does | Output |
